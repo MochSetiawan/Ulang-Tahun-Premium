@@ -30,9 +30,21 @@
     position:relative;
     overflow-x:hidden;
   }
+  /* ---------- GPU Hardware Acceleration for Smooth 60 FPS on Mobile ---------- */
+  .floating-petal, .flower, .settled-flower, .confetti, .slide, .slides, .note-card, .gift, .curtain-flower{
+    will-change: transform, opacity;
+    transform: translateZ(0);
+    backface-visibility: hidden;
+  }
+
+  /* Remove heavy drop-shadow filters on mobile to eliminate GPU rasterization lag */
+  .screen-flower-bg, .card-flower-accent, .settled-flower, .floating-petal{
+    filter: none !important;
+  }
 
   /* ---------- Ambient Background & Continuous Flowers ---------- */
-  #stars, #ambient-flowers, #flower-wallpaper{ position:fixed; inset:0; pointer-events:none; z-index:0; overflow:hidden; }
+  #stars, #flower-wallpaper, #ambient-flowers-bg{ position:fixed; inset:0; pointer-events:none; z-index:0; overflow:hidden; }
+  #ambient-flowers-fg{ position:fixed; inset:0; pointer-events:none; z-index:15; overflow:hidden; }
 
   /* Tiled Floral Overlay for Rich Flower Background */
   #flower-wallpaper{
@@ -391,7 +403,7 @@
   /* Penyesuaian Foto Slide 5_3 agar gambar kebawah sedikit & seluruh wajah pas di tengah */
   #img_slide5_3{
     object-fit:cover;
-    object-position:center top 2px;
+    object-position:center top;
     transform:scale(1);
     transition:transform .3s ease;
   }
@@ -467,10 +479,29 @@
 </head>
 <body>
 
-<!-- Stars, Flower Wallpaper & Continuous Ambient Flowers -->
+<!-- Shared SVG Symbol for Ultra-Fast Mobile Flower Rendering -->
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="flower-svg-symbol" viewBox="0 0 58 58">
+    <g stroke="#ffffff" stroke-opacity=".35" stroke-width="1.2">
+      <ellipse cx="29" cy="12" rx="10" ry="16"/>
+      <ellipse cx="29" cy="12" rx="10" ry="16" transform="rotate(45 29 29)"/>
+      <ellipse cx="29" cy="12" rx="10" ry="16" transform="rotate(90 29 29)"/>
+      <ellipse cx="29" cy="12" rx="10" ry="16" transform="rotate(135 29 29)"/>
+      <ellipse cx="29" cy="12" rx="10" ry="16" transform="rotate(180 29 29)"/>
+      <ellipse cx="29" cy="12" rx="10" ry="16" transform="rotate(225 29 29)"/>
+      <ellipse cx="29" cy="12" rx="10" ry="16" transform="rotate(270 29 29)"/>
+      <ellipse cx="29" cy="12" rx="10" ry="16" transform="rotate(315 29 29)"/>
+    </g>
+    <circle cx="29" cy="29" r="9" fill="#f4d9a8" stroke="#c98a3c" stroke-width="2"/>
+    <circle cx="26" cy="26" r="2.2" fill="#fff7d9"/>
+  </symbol>
+</svg>
+
+<!-- Stars, Flower Wallpaper & Continuous Ambient Flowers (Dual Layer) -->
 <div id="stars"></div>
 <div id="flower-wallpaper"></div>
-<div id="ambient-flowers"></div>
+<div id="ambient-flowers-bg"></div>
+<div id="ambient-flowers-fg"></div>
 
 <!-- Decorative Screen Flower Garlands -->
 <div class="screen-flower-bg top-left">🌸✨🌺</div>
@@ -677,19 +708,18 @@
   const petalColors = ['#e2688f','#f6b8cd','#eab975','#fbf1e4','#c9789a','#f093b0'];
   const confettiColors = ['#eab975','#e2688f','#f6b8cd','#fbf1e4','#9db286'];
 
+  const isMobileDevice = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || window.innerWidth < 768;
+
   function makeFlowerSVG(color){
-    const gradientId = `petal_${color.replace('#','')}_${Math.floor(Math.random()*10000)}`;
-    return `<svg width="42" height="42" viewBox="0 0 58 58" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <defs><radialGradient id="${gradientId}" cx="35%" cy="28%"><stop stop-color="#fff4f6" stop-opacity=".85"/><stop offset=".38" stop-color="${color}"/><stop offset="1" stop-color="${color}" stop-opacity=".8"/></radialGradient></defs>
-      <g fill="url(#${gradientId})" stroke="#ffffff" stroke-opacity=".4" stroke-width="1.2">
-        <ellipse cx="29" cy="12" rx="10" ry="16"/><ellipse cx="29" cy="12" rx="10" ry="16" transform="rotate(45 29 29)"/><ellipse cx="29" cy="12" rx="10" ry="16" transform="rotate(90 29 29)"/><ellipse cx="29" cy="12" rx="10" ry="16" transform="rotate(135 29 29)"/><ellipse cx="29" cy="12" rx="10" ry="16" transform="rotate(180 29 29)"/><ellipse cx="29" cy="12" rx="10" ry="16" transform="rotate(225 29 29)"/><ellipse cx="29" cy="12" rx="10" ry="16" transform="rotate(270 29 29)"/><ellipse cx="29" cy="12" rx="10" ry="16" transform="rotate(315 29 29)"/>
-      </g><circle cx="29" cy="29" r="9" fill="#f4d9a8" stroke="#c98a3c" stroke-width="2"/><circle cx="26" cy="26" r="2.2" fill="#fff7d9"/>
-    </svg>`;
+    return `<svg width="34" height="34" viewBox="0 0 58 58" fill="${color}"><use href="#flower-svg-symbol"/></svg>`;
   }
 
-  // Continuous drifting flower background (Dense & Plentiful)
-  const ambientWrap = document.getElementById('ambient-flowers');
+  // Continuous drifting flower background & foreground (Adaptive Mobile Performance)
+  const ambientWrapBg = document.getElementById('ambient-flowers-bg');
+  const ambientWrapFg = document.getElementById('ambient-flowers-fg');
+  
   function spawnFloatingPetal(initial = false){
+    if(!ambientWrapFg || !ambientWrapBg) return;
     const p = document.createElement('div');
     p.className = 'floating-petal';
     const color = petalColors[Math.floor(Math.random()*petalColors.length)];
@@ -699,11 +729,17 @@
       p.style.bottom = Math.random()*100+'vh';
     }
     p.style.animationDuration = (7 + Math.random()*8)+'s';
-    ambientWrap.appendChild(p);
+    
+    // 60% in front of card, 40% behind card
+    const targetLayer = Math.random() > 0.4 ? ambientWrapFg : ambientWrapBg;
+    targetLayer.appendChild(p);
     setTimeout(()=> p.remove(), 15000);
   }
-  setInterval(() => spawnFloatingPetal(false), 350);
-  for(let i=0; i<30; i++) spawnFloatingPetal(true);
+
+  const SPAWN_INTERVAL = isMobileDevice ? 750 : 400;
+  const INITIAL_PETALS = isMobileDevice ? 12 : 25;
+  setInterval(() => spawnFloatingPetal(false), SPAWN_INTERVAL);
+  for(let i=0; i<INITIAL_PETALS; i++) spawnFloatingPetal(true);
 
   /* ---------------- Carousel Logic ---------------- */
   const nameSpot = document.getElementById('nameSpot');
@@ -988,7 +1024,7 @@
   const confettiContainer = document.getElementById('confetti-container');
 
   function burstFlowers(){
-    const count = 135;
+    const count = isMobileDevice ? 32 : 65;
     for(let i=0;i<count;i++){
       const f = document.createElement('div');
       f.className = 'flower';
@@ -1010,7 +1046,7 @@
   }
 
   function coverScreenWithFlowers(){
-    const count = 200;
+    const count = isMobileDevice ? 40 : 80;
     for(let i=0;i<count;i++){
       const f = document.createElement('div');
       f.className = 'flower curtain-flower';
@@ -1028,7 +1064,7 @@
 
   function settleFlowersAroundCard(){
     flowersContainer.querySelectorAll('.settled-flower').forEach(f=>f.remove());
-    const count = 75;
+    const count = isMobileDevice ? 20 : 35;
     for(let i=0;i<count;i++){
       const f = document.createElement('div');
       f.className = 'settled-flower';
